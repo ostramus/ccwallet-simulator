@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CC Token Wallet Simulator</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+:root{--bg:#071026;--panel:#091229;--muted:#9fb0d4;--accent:#6fe6a6;--glass:rgba(255,255,255,0.03);}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,sans-serif;background:linear-gradient(180deg,#071026 0%,#031025 100%);color:#eaf6f1;min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:rgba(0,0,0,0.22);border-bottom:1px solid rgba(255,255,255,0.03);flex-wrap:wrap}
+header h1{margin:0;color:var(--accent);font-size:18px}
+.top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{cursor:pointer;border:0;padding:8px 10px;border-radius:8px;background:#1f6fff;color:white;font-weight:600;transition:all .18s}
+button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:#cfe8ff}
+.wrap{display:flex;gap:12px;padding:14px;flex:1;overflow:hidden;flex-wrap:wrap}
+.left,.right{padding:12px;border-radius:12px;background:var(--panel);box-shadow:0 8px 30px rgba(2,6,23,0.6);overflow:auto;flex:1 1 300px;min-width:300px;}
+label{display:block;font-size:13px;color:var(--muted);margin-top:10px}
+input[type="text"], input[type="number"]{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;font-size:14px;margin-top:6px}
+.small-muted{font-size:13px;color:var(--muted)}
+.wallet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.wallet{border-radius:14px;padding:14px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,0.03);transition:transform .25s, box-shadow .25s,opacity .5s,scale .5s;background-image: linear-gradient(135deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));min-height:150px;opacity:0;transform:scale(0.9);}
+.wallet.show{opacity:1;transform:scale(1);}
+.wallet:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(0,0,0,0.5)}
+.hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.brand{display:flex;flex-direction:column}
+.owner{font-weight:700;font-size:15px}
+.type{font-size:12px;color:var(--muted);margin-top:4px}
+.address-box{font-family:monospace;background:var(--glass);padding:8px;border-radius:8px;margin-top:10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;overflow:hidden}
+.address-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.copy-btn{margin-left:8px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.03);color:#dff6ff;font-weight:600;cursor:pointer}
+.balance{margin-top:12px;font-size:18px;font-weight:700;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.action-small{padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.03);cursor:pointer;color:#eaf6f1;transition:all .2s}
+.ghost-small{background:transparent;border:1px dashed rgba(255,255,255,0.04);padding:6px 8px;border-radius:8px}
+.coin-effect{position:absolute;right:12px;top:12px;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.coin{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#ffd86b,#ff9b4a);color:#111;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,0.3)}
+.copy-toast{position:fixed;right:18px;bottom:18px;background:#1f6fff;padding:10px 12px;border-radius:10px;color:white;box-shadow:0 12px 30px rgba(0,0,0,0.4);display:none;z-index:9999}
+.flying-token{position:fixed;z-index:99999;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#ffd86b,#ff9b4a);color:#111;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,0.5);pointer-events:none;transition:all .7s ease-in-out}
+.lang-btn{padding:4px 6px;border-radius:6px;background:#1f6fff;color:white;font-size:12px;margin-left:4px}
+#tradingview-widget{margin-top:12px;border-radius:12px;overflow:hidden; height:300px;}
+#addWalletBtn{display:none;margin-bottom:12px;}
+#walletFormPanel{display:flex;flex-direction:column;gap:8px;}
+@media (max-width:768px){
+.wrap{flex-direction:column;}
+.left,.right{min-width:auto;width:100%;}
+#walletFormPanel{width:100%;}
+.wallet-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));}
+#tradingview-widget{height:200px;}
+}
+@media (max-width:480px){
+header{flex-direction:column;align-items:flex-start;gap:6px;}
+.top-actions{flex-wrap:wrap;}
+.balance{font-size:16px;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1 id="headerTitle">CC Token Wallet</h1>
+    <div class="small-muted">Total $: <span id="totalDollar">0.00</span> | 1 CC = <span id="ccPrice">0.12</span> $</div>
+  </div>
+  <div class="top-actions">
+    <button class="lang-btn" onclick="setLang('en')">EN</button>
+    <button class="lang-btn" onclick="setLang('tr')">TR</button>
+    <button id="btnExport" class="ghost">Export JSON</button>
+    <button id="btnReset">Reset</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="left">
+    <button id="addWalletBtn">+ Add Wallet</button>
+    <div id="walletFormPanel">
+      <h2 id="formTitle">Create Wallet</h2>
+      <label>Owner</label><input id="ownerInput" type="text" placeholder="Alice" value="Alice">
+      <label>CC Amount</label><input id="ccInput" type="number" min="0" step="1" value="1">
+      <div style="margin-top:10px">
+        <button id="btnCreate">Create</button> 
+        <button id="btnCreateMany" class="ghost">Create x4 (demo)</button>
+      </div>
+    </div>
+    <div style="height:18px"></div>
+    <h2 id="ledgerTitle">Ledger</h2>
+    <div id="stats" class="small-muted">No wallets yet.</div>
+  </div>
+
+  <div class="right">
+    <h2>Wallets</h2>
+    <div id="walletGrid" class="wallet-grid"></div>
+    <h2>CC Chart</h2>
+    <div id="tradingview-widget"></div>
+  </div>
+</div>
+
+<div id="copyToast" class="copy-toast">Copied ✓</div>
+<div id="modalRoot"></div>
+
+<script src="https://s3.tradingview.com/tv.js"></script>
+<script>
+let CC_PRICE=0.12, ledger=[], idCounter=1, lang='en';
+const translations={en:{copy:"Copy",transfer:"Transfer",archive:"Archive",create:"Create Wallet",ledger:"Ledger",total:"Total $"},tr:{copy:"Kopyala",transfer:"CC Gönder",archive:"Arşivle",create:"Cüzdan Oluştur",ledger:"Defter",total:"Toplam $"}};
+const $=id=>document.getElementById(id);
+
+function setLang(l){lang=l;renderWallets();$('formTitle').textContent=translations[lang].create;$('ledgerTitle').textContent=translations[lang].ledger;}
+
+function randomHex(len){const a=new Uint8Array(len/2);crypto.getRandomValues(a);return[...a].map(x=>x.toString(16).padStart(2,'0')).join('');}
+function generateAddress(){return `${randomHex(32)}::${randomHex(64)}`;}
+function formatShort(addr){return addr.slice(0,8)+'…'+addr.slice(-10);}
+function showCopy(){$('copyToast').style.display='block';setTimeout(()=>{$('copyToast').style.display='none'},1100);}
+
+function createWallet({owner='Alice',cc=1}={}){
+  const w={id:'wallet-'+(idCounter++),address:generateAddress(),owner,cc:Number(cc)};
+  ledger.unshift(w); renderWallets(); updateStats();
+  $('walletFormPanel').style.display='none'; $('addWalletBtn').style.display='flex';
+  return w;
+}
+
+function renderWallets(){
+  const grid=$('walletGrid'); grid.innerHTML='';
+  ledger.forEach((w,i)=>{
+    const card=document.createElement('div'); card.className='wallet';
+    setTimeout(()=>card.classList.add('show'), i*80);
+    const hue=parseInt(w.address.slice(0,6),16)%360;
+    card.style.backgroundImage=`linear-gradient(135deg,hsl(${hue} 60% 18%), rgba(0,0,0,0.12))`;
+    card.innerHTML=`
+      <div class="hdr"><div class="brand"><div class="owner">${w.owner}</div><div class="type small-muted">${w.id}</div></div>
+      <div class="coin-effect"><div class="coin">CC</div></div></div>
+      <div class="address-box"><div class="address-text" title="${w.address}">${formatShort(w.address)}</div>
+      <div style="display:flex;align-items:center;gap:6px"><button class="copy-btn" data-addr="${w.address}">${translations[lang].copy}</button></div></div>
+      <div class="balance">CC: <span class="token-amount">${w.cc}</span></div>
+      <div class="actions">
+        <button class="action-small" data-transfer="${w.id}">${translations[lang].transfer}</button>
+        <button class="action-small ghost-small" data-delete="${w.id}">${translations[lang].archive}</button>
+      </div>
+    `;
+    grid.appendChild(card);
+    card.querySelectorAll('button').forEach(btn=>{
+      if(btn.dataset.addr) btn.onclick=()=>{ navigator.clipboard.writeText(btn.dataset.addr).then(showCopy); };
+      if(btn.dataset.transfer) btn.onclick=()=>openTransferModal(w);
+      if(btn.dataset.delete) btn.onclick=()=>archiveWallet(w);
+    });
+  });
+}
+
+function updateStats(){
+  const totalDollar=ledger.reduce((s,w)=>s+w.cc*CC_PRICE,0).toFixed(2);
+  $('stats').textContent=`${translations[lang].total}: ${totalDollar} · Wallets: ${ledger.length}`;
+  $('totalDollar').textContent=totalDollar;
+  $('ccPrice').textContent=CC_PRICE.toFixed(2);
+}
+
+async function fetchCCPrice(){
+  try{
+    const res=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=canton-network&vs_currencies=usd');
+    const data=await res.json();
+    if(data['canton-network'] && data['canton-network'].usd){CC_PRICE=data['canton-network'].usd;updateStats();}
+  }catch(e){console.warn('Price fetch failed');}
+}
+setInterval(fetchCCPrice,10000); fetchCCPrice();
+
+function openTransferModal(sourceWallet){
+  const root=$('modalRoot'); root.style.display='block';
+  root.innerHTML=`<div style="position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:9999">
+    <div style="background:#071c28;padding:16px;border-radius:12px;min-width:280px">
+    <h3>Transfer CC from ${sourceWallet.owner}</h3>
+    <label>Target wallet address</label><input id="targetAddr" type="text" placeholder="Paste target address">
+    <label>Amount of CC</label><input id="ccAmount" type="number" min="1" step="1" value="1">
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button id="confirmTransfer">Send CC</button>
+      <button id="cancelTransfer" class="ghost">Cancel</button>
+    </div>
+    </div></div>`;
+  $('cancelTransfer').onclick=()=>{ root.style.display='none'; root.innerHTML=''; };
+  $('confirmTransfer').onclick=()=>{
+    const addr=$('targetAddr').value.trim(), amt=Number($('ccAmount').value);
+    if(!addr){ alert('Address required'); return; }
+    const target=ledger.find(x=>x.address===addr);
+    if(!target){ alert('Target wallet not found'); return; }
+    if(sourceWallet.cc<amt){ alert('Insufficient CC'); return; }
+    sourceWallet.cc-=amt; target.cc+=amt;
+    animateTransfer(sourceWallet,target,amt);
+    root.style.display='none'; root.innerHTML=''; updateStats(); renderWallets();
+  };
+}
+
+function animateTransfer(source,target,amount){
+  const fromEl=[...document.querySelectorAll('.wallet')].find(el=>el.querySelector('.type').textContent===source.id);
+  const toEl=[...document.querySelectorAll('.wallet')].find(el=>el.querySelector('.type').textContent===target.id);
+  if(!fromEl||!toEl) return;
+  const fromRect=fromEl.getBoundingClientRect(), toRect=toEl.getBoundingClientRect();
+  const token=document.createElement('div'); token.className='flying-token'; token.textContent='CC';
+  token.style.left=(fromRect.left+fromRect.width-60)+'px'; token.style.top=(fromRect.top+20)+'px';
+  document.body.appendChild(token);
+  requestAnimationFrame(()=>{
+    token.style.transition='all 700ms ease-in-out';
+    token.style.left=(toRect.left+20)+'px';
+    token.style.top=(toRect.top+20)+'px';
+    token.style.transform='scale(0.9)';
+    token.style.opacity='0.95';
+  });
+  setTimeout(()=>token.remove(),760);
+}
+
+function archiveWallet(w){ if(confirm('Archive wallet?')){ ledger=ledger.filter(x=>x.id!==w.id); renderWallets(); updateStats(); } }
+
+$('btnCreate').onclick=()=>{ createWallet({owner:$('ownerInput').value||'Alice',cc:Number($('ccInput').value||1)}); };
+$('btnCreateMany').onclick=()=>{ for(let i=0;i<4;i++) createWallet({ owner:'User'+(Math.floor(Math.random()*900)+100), cc:Math.floor(Math.random()*5)+1 }); };
+$('btnExport').onclick=()=>{ const data=JSON.stringify(ledger,null,2); const blob=new Blob([data],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='ledger_cc.json'; a.click(); };
+$('btnReset').onclick=()=>{ if(confirm('Reset ledger?')){ ledger=[]; renderWallets(); updateStats(); $('walletFormPanel').style.display='flex'; $('addWalletBtn').style.display='none'; } };
+$('addWalletBtn').onclick=()=>{ $('walletFormPanel').style.display='flex'; $('addWalletBtn').style.display='none'; };
+
+createWallet({owner:'Alice', cc:1}); renderWallets(); updateStats();
+
+// TradingView
+new TradingView.widget({
+  container_id: "tradingview-widget",
+  width: "100%",
+  height: 300,
+  symbol: "KUCOIN:CCUSDT",
+  interval: "15",
+  theme: "dark",
+  locale: lang,
+  toolbar_bg: "#0f1e33"
+});
+</script>
+</body>
+</html>
